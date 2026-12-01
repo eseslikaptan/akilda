@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Akılda · Hesabını sil</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<!-- Uygulamayı yüklemeden hesap silme (Google Play şartı). Giriş ve silme Firebase'in web API'siyle, tarayıcıda yapılır:
+     e-posta ve şifre yalnızca Google'ın giriş hizmetine gider. Firestore kuralları kullanıcının yalnızca kendi
+     kullanicilar/{uid} belgesini silmesine izin verir. -->
+<style>
+  :root { --bg:#fff8ef; --ink:#2a2240; --ink2:#66607a; --accent:#e86a00; --line:#f2e3cc; --tehlike:#c2283c; --kutu:#fff; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161327; --ink:#f7f2ff; --ink2:#bdb4d6; --accent:#ffb26b; --line:#362f55; --tehlike:#ff6b7f; --kutu:#1f1a36; color-scheme: dark; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:32px max(18px, env(safe-area-inset-left)) 48px max(18px, env(safe-area-inset-right)); }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 4px; }
+  h2 { font-size:19px; margin:28px 0 6px; }
+  p, li { color:var(--ink2); }
+  a { color:var(--accent); }
+  .ust { display:flex; align-items:center; gap:14px; margin-bottom:18px; }
+  .ust img { width:56px; height:56px; border-radius:14px; }
+  .kutu { border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--kutu); }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  input { box-sizing:border-box; width:100%; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:11px 12px; }
+  button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:12px 16px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .dugme { width:100%; margin-top:16px; background:var(--tehlike); color:#fff; }
+  .metin-dugme { background:none; color:var(--accent); padding:6px 0; font-weight:600; }
+  .onay { display:flex; gap:10px; align-items:flex-start; margin-top:14px; color:var(--ink2); font-weight:400; }
+  .onay input { width:auto; margin-top:5px; }
+  #mesaj { margin-top:14px; font-weight:600; }
+  #mesaj.hata { color:var(--tehlike); }
+  #mesaj.tamam { color:#1f9d55; }
+</style>
+</head>
+<body>
+<main>
+  <div class="ust"><img src="./icon.svg" alt=""><div><h1>Hesabını sil</h1><div>Akılda · YKS bilgi tekrar uygulaması</div></div></div>
+
+  <p>Akılda hesabını ve hesaba yedeklenen bütün verileri buradan kalıcı olarak silebilirsin. Uygulama yüklüyse aynı işlemi
+    uygulamada <strong>Profil &gt; Hesap &gt; Hesabı sil</strong> ile de yapabilirsin.</p>
+
+  <h2>Neler silinir?</h2>
+  <ul>
+    <li>Hesabın: e-posta adresin, adın, giriş yolun ve hesap kimliğin.</li>
+    <li>Hesaba yedeklenen çalışma ilerlemen, ayarların ve duyuru e-postası iznin.</li>
+    <li>Hesap Akılda LGS ve Akılda KPSS ile ortaktır; o uygulamalardaki yedeklerin de silinir.</li>
+  </ul>
+  <p>Silme anında yapılır ve geri alınamaz; Akılda'da bu verilerin kopyası kalmaz. Telefonundaki ilerleme silinmez, onu
+    uygulamayı kaldırarak silebilirsin. Premium aboneliğin App Store ya da Google Play'e bağlıdır; hesabını silmek aboneliği
+    iptal etmez, iptal için <a href="./destek.html">destek sayfasındaki</a> adımları izle.</p>
+
+  <h2>E-posta ve şifreyle sil</h2>
+  <form class="kutu" id="form" autocomplete="on">
+    <label for="eposta">E-posta</label>
+    <input id="eposta" type="email" autocomplete="username" required>
+    <label for="sifre">Şifre</label>
+    <input id="sifre" type="password" autocomplete="current-password" required>
+    <label class="onay"><input id="anladim" type="checkbox" required> Hesabımın ve yedeklenen verilerimin kalıcı olarak silineceğini anladım.</label>
+    <button class="dugme" id="sil" type="submit">Hesabımı kalıcı olarak sil</button>
+    <button class="metin-dugme" id="sifirla" type="button">Şifremi unuttum</button>
+    <p id="mesaj" role="status"></p>
+  </form>
+
+  <h2>Google ile giriş yaptıysan</h2>
+  <div class="kutu">
+    <p style="margin-top:0">Google ile açılan hesaplarda şifre yoktur. Aşağıdaki düğmeyle Google hesabınla giriş yap; hesabın ve
+      yedeklenen veriler hemen silinir.</p>
+    <label class="onay"><input id="anladim-google" type="checkbox"> Hesabımın ve yedeklenen verilerimin kalıcı olarak silineceğini anladım.</label>
+    <button class="dugme" id="sil-google" type="button">Google ile giriş yap ve hesabımı sil</button>
+    <p id="mesaj-google" role="status"></p>
+  </div>
+
+  <h2>Apple ile giriş yaptıysan</h2>
+  <p>Apple ile açılan hesaplarda şifre yoktur. iPhone'unda Akılda'yı aç ve <strong>Profil &gt; Hesap &gt; Hesabı sil</strong>'e dokun;
+    Apple'daki izin de geri alınır. Uygulama artık yüklü değilse App Store'dan yeniden yükleyip aynı yolu izleyebilirsin.</p>
+
+  <p style="margin-top:28px"><a href="./gizlilik.html">Gizlilik politikası</a> · <a href="./destek.html">Destek</a></p>
+</main>
+<script type="module">
+  // Firebase (akilda-1885c) web API'si. Anahtar gizli değildir: uygulamaların içinde de bulunur, erişimi Firestore
+  // kuralları ve giriş hizmeti sınırlar. Google ile giriş Firebase'in web SDK'sıyla açılan pencerede yapılır.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+  import { deleteUser, getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+
+  const ANAHTAR = "AIzaSyCKcAO1eNosYeUn7Q9qZ2hHVNkxfouZKW8";
+  const PROJE = "akilda-1885c";
+  const GIRIS = "https://identitytoolkit.googleapis.com/v1/accounts:";
+  const $ = (id) => document.getElementById(id);
+  const auth = getAuth(initializeApp({ apiKey: ANAHTAR, authDomain: `${PROJE}.firebaseapp.com`, projectId: PROJE }));
+
+  function yaz(metin, tur, kutu = "mesaj") {
+    $(kutu).textContent = metin;
+    $(kutu).className = tur || "";
+  }
+
+  /**
+   * Hesaptaki yedekler: Akılda (YKS) kullanicilar/{uid}; hesap LGS ve KPSS uygulamalarıyla ortak olduğundan onların
+   * yedekleri de silinir (uygulamadaki hesabiSil ile aynı). Asıl yedek silinemezse hesap silinmez.
+   */
+  async function yedekleriSil(uid, idToken) {
+    const sil = (yol) =>
+      fetch(`https://firestore.googleapis.com/v1/projects/${PROJE}/databases/(default)/documents/${yol}/${uid}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+    if (!(await sil("kullanicilar")).ok) throw new Error("YEDEK_SILINEMEDI");
+    for (const yol of ["lgs-kullanicilar", "kpss-kullanicilar"]) await sil(yol).catch(() => {});
+  }
+
+  async function giris(yol, govde) {
+    const r = await fetch(`${GIRIS}${yol}?key=${ANAHTAR}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(govde),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((d.error && d.error.message) || "BILINMEYEN");
+    return d;
+  }
+
+  function hataMetni(kod) {
+    if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(kod))
+      return "E-posta ya da şifre yanlış. Google ya da Apple ile giriş yaptıysan aşağıdaki adımları izle.";
+    if (/TOO_MANY_ATTEMPTS/.test(kod)) return "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.";
+    if (/USER_DISABLED/.test(kod)) return "Bu hesap devre dışı bırakılmış.";
+    return "Bir sorun oluştu, internet bağlantını kontrol edip tekrar dene.";
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const eposta = $("eposta").value.trim();
+    $("sil").disabled = true;
+    yaz("Siliniyor…");
+    try {
+      const oturum = await giris("signInWithPassword", { email: eposta, password: $("sifre").value, returnSecureToken: true });
+      // Önce yedekler, sonra hesabın kendisi (uygulamadaki hesabiSil ile aynı sıra)
+      await yedekleriSil(oturum.localId, oturum.idToken);
+      await giris("delete", { idToken: oturum.idToken });
+      $("form").reset();
+      yaz(`${eposta} hesabı ve yedeklenen bütün veriler silindi.`, "tamam");
+    } catch (h) {
+      yaz(h.message === "YEDEK_SILINEMEDI" ? "Yedek silinemedi, hesabın silinmedi. Biraz sonra tekrar dene." : hataMetni(h.message), "hata");
+    } finally {
+      $("sil").disabled = false;
+    }
+  });
+
+  $("sifirla").addEventListener("click", async () => {
+    const eposta = $("eposta").value.trim();
+    if (!eposta.includes("@")) return yaz("Önce e-posta adresini yaz, şifre sıfırlama bağlantısını oraya gönderelim.", "hata");
+    try {
+      await giris("sendOobCode", { requestType: "PASSWORD_RESET", email: eposta });
+    } catch {
+      // Hesap olup olmadığını belli etmemek için sonuç her durumda aynı
+    }
+    yaz("Bu adresle bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu (ve gereksiz klasörünü) kontrol et.", "tamam");
+  });
+
+  $("sil-google").addEventListener("click", async () => {
+    if (!$("anladim-google").checked) return yaz("Önce silinecekleri anladığını işaretle.", "hata", "mesaj-google");
+    $("sil-google").disabled = true;
+    yaz("Google penceresi açılıyor…", "", "mesaj-google");
+    try {
+      const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
+      yaz("Siliniyor…", "", "mesaj-google");
+      await yedekleriSil(user.uid, await user.getIdToken());
+      const eposta = user.email || "Google";
+      await deleteUser(user);
+      yaz(`${eposta} hesabı ve yedeklenen bütün veriler silindi.`, "tamam", "mesaj-google");
+    } catch (h) {
+      await signOut(auth).catch(() => {});
+      const kod = String((h && (h.code || h.message)) || "");
+      yaz(
+        /popup-closed|cancelled-popup/.test(kod) ? "Google penceresi kapatıldı, hesabın silinmedi."
+          : /popup-blocked/.test(kod) ? "Tarayıcın açılır pencereyi engelledi. İzin verip tekrar dene."
+          : kod === "YEDEK_SILINEMEDI" ? "Yedek silinemedi, hesabın silinmedi. Biraz sonra tekrar dene."
+          : "Bir sorun oluştu, internet bağlantını kontrol edip tekrar dene.",
+        "hata",
+        "mesaj-google",
+      );
+    } finally {
+      $("sil-google").disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
